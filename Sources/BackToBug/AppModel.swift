@@ -47,6 +47,47 @@ struct DisplayChoice: Identifiable {
   let name: String
 }
 
+struct DisplayRow: Identifiable, Equatable {
+  let id: UInt32
+  let title: String
+  let isTarget: Bool
+  let caption: String?
+}
+
+enum DisplaySwitcher {
+  // Equal names get a stable number, ordered by display ID, so every button stays distinct.
+  static func titles(_ choices: [DisplayChoice]) -> [UInt32: String] {
+    var result: [UInt32: String] = [:]
+    for (name, group) in Dictionary(grouping: choices, by: \.name) {
+      let ordered = group.sorted { $0.id < $1.id }
+      for (index, choice) in ordered.enumerated() {
+        result[choice.id] = ordered.count > 1 ? "\(name) (\(index + 1))" : name
+      }
+    }
+    return result
+  }
+
+  static func rows(
+    displays: [DisplayChoice], selectedID: UInt32, mainID: UInt32, state: RecorderState
+  ) -> [DisplayRow] {
+    let target = selectedID == 0 ? mainID : selectedID
+    let titles = titles(displays)
+    return displays.map { choice in
+      let isTarget = choice.id == target
+      let caption: String?
+      if isTarget {
+        let base = state.label
+        caption = selectedID == 0 ? "\(base) · follows main display" : base
+      } else {
+        caption = state == .paused ? "Start recording here" : nil
+      }
+      return DisplayRow(
+        id: choice.id, title: titles[choice.id] ?? choice.name, isTarget: isTarget,
+        caption: caption)
+    }
+  }
+}
+
 struct SavedClip: Identifiable, Hashable {
   let url: URL
   let date: Date
@@ -101,6 +142,10 @@ final class AppModel: ObservableObject {
   private var timer: Timer?
   private var resumeAfterSleep = false
   private var observers: [NSObjectProtocol] = []
+  private let loadClips: (URL) async -> [SavedClip]
+  private let screenChoices: () -> [DisplayChoice]
+  private let mainDisplayID: () -> UInt32
+  @Published private(set) var isSwitchingDisplay = false
   private let persistSettings: (AppSettings) -> Void
   private let hasAccess: () -> Bool
   private let loadContent: () async throws -> SCShareableContent
@@ -111,14 +156,77 @@ final class AppModel: ObservableObject {
     loadContent: @escaping () async throws -> SCShareableContent = {
       try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true)
     },
+    loadClips: @escaping (URL) async -> [SavedClip] = AppModel.recentClips,
+    screenChoices: @escaping () -> [DisplayChoice] = AppModel.currentScreens,
+    mainDisplayID: @escaping () -> UInt32 = { CGMainDisplayID() },
     persistSettings: @escaping (AppSettings) -> Void = { $0.persist() }
   ) {
+    self.loadClips = loadClips
+    self.screenChoices = screenChoices
+    self.mainDisplayID = mainDisplayID
     self.persistSettings = persistSettings
     self.settings = settings
     self.hasAccess = hasAccess
     self.loadContent = loadContent
     configureRecordings(settings)
   }
+
+  nonisolated static func currentScreens() -> [DisplayChoice] {
+    NSScreen.screens.compactMap { screen in
+      guard let id = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber
+      else { return nil }
+      return DisplayChoice(id: id.uint32Value, name: screen.localizedName)
+    }
+  }
+
+  func refreshDisplays() { displays = screenChoices() }
+
+  var displayRows: [DisplayRow] {
+    DisplaySwitcher.rows(
+      displays: displays, selectedID: settings.displayID, mainID: mainDisplayID(), state: state)
+  }
+
+  /// An explicitly chosen display that is no longer connected.
+  var targetUnavailable: Bool {
+    settings.displayID != 0 && !displays.contains { $0.id == settings.displayID }
+  }
+
+  nonisolated static let basePanelHeight: CGFloat = 590
+  nonisolated static let maxVisibleDisplayRows = 4
+
+  nonisolated static func switcherRowsHeight(_ count: Int) -> CGFloat {
+    CGFloat(min(max(count, 1), maxVisibleDisplayRows)) * 34
+  }
+
+  /// The compact layout keeps its size; the switcher grows the panel instead of squeezing replays.
+  var panelHeight: CGFloat {
+    guard showsDisplaySwitcher else { return Self.basePanelHeight }
+    let extra = Self.switcherRowsHeight(displays.count) + 12 + (targetUnavailable ? 32 : 0)
+    return Self.basePanelHeight + extra
+  }
+
+  var showsDisplaySwitcher: Bool { recordings.count == 1 && (displays.count > 1 || targetUnavailable) }
+
+  /// One click on a display button: switch there now, or start there when paused.
+  func selectDisplay(_ id: UInt32) async {
+    guard recordings.count == 1, state != .permission, !isSavingOrSwitching,
+      displays.contains(where: { $0.id == id })
+    else { return }
+    let current = settings.displayID == 0 ? mainDisplayID() : settings.displayID
+    let wasCapturing = state.wantsCapture
+    if id == current && wasCapturing { return }
+    isSwitchingDisplay = true
+    defer { isSwitchingDisplay = false }
+    if id != current {
+      var next = settings
+      next.displayID = id
+      let operation = UUID()
+      guard await apply(next, operation: operation), generation == operation else { return }
+    }
+    if !wasCapturing && state == .paused { await start() }
+  }
+
+  private var isSavingOrSwitching: Bool { isSaving || isSwitchingDisplay }
 
   var isBusy: Bool { state == .starting }
   var canSave: Bool { primary.state == .recording && bufferedSeconds > 0 && !isSaving }
@@ -128,7 +236,7 @@ final class AppModel: ObservableObject {
     shortcut.action = { [weak self] in self?.saveReplay() }
     shortcutAvailable = shortcut.register(
       key: settings.shortcutKey, modifiers: settings.shortcutModifiers)
-    refreshDisplayChoices()
+    refreshDisplays()
     if !hasAccess() { for recording in recordings { recording.clear(state: .permission) } }
     timer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
       Task { @MainActor in
@@ -183,14 +291,6 @@ final class AppModel: ObservableObject {
     }
   }
 
-  private func refreshDisplayChoices() {
-    displays = NSScreen.screens.compactMap { screen in
-      guard let id = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber
-      else { return nil }
-      return DisplayChoice(id: id.uint32Value, name: screen.localizedName)
-    }
-  }
-
   @discardableResult
   private func configureRecordings(_ value: AppSettings, replace: Bool = false) -> [Task<
     Void, Never
@@ -229,7 +329,7 @@ final class AppModel: ObservableObject {
   }
 
   func displayChanged() async {
-    refreshDisplayChoices()
+    refreshDisplays()
     let operation = generation
     for recording in recordings {
       guard generation == operation else { return }
@@ -283,12 +383,8 @@ final class AppModel: ObservableObject {
   }
 
   func displayTitle(_ id: UInt32) -> String {
-    let actualID = id == 0 ? CGMainDisplayID() : id
-    guard let screen = displays.first(where: { $0.id == actualID }) else {
-      return id == 0 ? "Main display" : "Display \(id)"
-    }
-    return displays.contains(where: { $0.name == screen.name && $0.id != actualID })
-      ? "\(screen.name) (\(actualID))" : screen.name
+    DisplaySwitcher.titles(displays)[id == 0 ? mainDisplayID() : id]
+      ?? (id == 0 ? "Main display" : "Display \(id)")
   }
 
   func saveReplay() { Task { _ = await saveReplays([primary]) } }
@@ -450,7 +546,7 @@ final class AppModel: ObservableObject {
     return report(command)
   }
 
-  func apply(_ value: AppSettings) async -> Bool {
+  func apply(_ value: AppSettings, operation: UUID = UUID()) async -> Bool {
     let shortcutChanged =
       value.shortcutKey != settings.shortcutKey
       || value.shortcutModifiers != settings.shortcutModifiers
@@ -468,7 +564,7 @@ final class AppModel: ObservableObject {
     settings = value
     persistSettings(value)
     if captureChanged || targetsChanged {
-      generation = UUID()
+      generation = operation
       let previous = recordings
       let stops = configureRecordings(value, replace: captureChanged)
       let added = recordings.filter { target in !previous.contains(where: { $0 === target }) }
@@ -499,7 +595,13 @@ final class AppModel: ObservableObject {
     let operation = UUID()
     clipsOperation = operation
     let folder = URL(fileURLWithPath: settings.folderPath, isDirectory: true)
-    let result = await Task.detached(priority: .utility) {
+    let result = await loadClips(folder)
+    guard clipsOperation == operation && folder.path == settings.folderPath else { return }
+    clips = result
+  }
+
+  nonisolated static func recentClips(in folder: URL) async -> [SavedClip] {
+    await Task.detached(priority: .utility) {
       let files =
         (try? FileManager.default.contentsOfDirectory(
           at: folder, includingPropertiesForKeys: [.creationDateKey, .fileSizeKey],
@@ -515,8 +617,6 @@ final class AppModel: ObservableObject {
           url: url, date: values.creationDate ?? .distantPast, bytes: values.fileSize ?? 0)
       }.sorted { $0.date > $1.date }.prefix(3).map { $0 }
     }.value
-    guard clipsOperation == operation && folder.path == settings.folderPath else { return }
-    clips = result
   }
 
   func openFolder() {

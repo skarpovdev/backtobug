@@ -49,6 +49,10 @@ To keep just part of the screen, drag a rectangle on the video. The editor zooms
 
 Press **L** to toggle looping, **⌘Z** to undo an edit, **⌘C** to copy the paused frame with the crop applied, or **⇧⌘C** to copy the edited clip’s path.
 
+### Switching displays
+
+When several displays are connected and only one is selected for recording, the panel lists the available displays as buttons. The one marked **Recording** (a record icon, a bold name, and a state label) is the display being captured. Click another to record there immediately; no Settings or confirmation needed. Switching clears the buffer, and the panel says so beforehand. Clicking the display already being recorded does nothing. While paused, clicking a display starts recording there with a fresh buffer. Displays with the same name are numbered, and a chosen display that is disconnected is flagged until you pick another or it returns. A choice made here is saved in **Settings → Record displays**. If **Follow main display** is selected, the panel notes that it follows the main display until you choose a specific one.
+
 ### Settings
 
 Open **Settings** at the bottom of the panel to change:
