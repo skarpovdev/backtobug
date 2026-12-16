@@ -13,7 +13,7 @@ Free and open source under the [MIT license](LICENSE). Requires **macOS 14 or ne
   <img src="assets/menu-dark.png" alt="Two replay buffers in dark mode with a Save button for each display and a Save all available replays button" width="360" align="top">
 </p>
 
-*Switch between displays (light) or record both and save either replay (dark). Sample replays shown.*
+*With one screen selected, the panel lets you switch displays (light). To record both at once (dark), check both in [Settings → Record displays](#settings). Sample replays shown.*
 
 ## Install
 
@@ -68,9 +68,13 @@ Open **Settings** at the bottom of the panel to change:
 | Shortcut | Choose your own global save shortcut |
 | Startup | Launch at login and start recording automatically |
 
-In **Settings → Record displays**, choose **Follow main display**, check individual monitors, or choose **Select all connected displays**. Selecting all includes the monitors connected at that moment. The panel shows a separate buffer for each screen. Click **Save** beside the display you want, or **Save all available replays** for a separate MP4 per screen. The global shortcut and plain CLI `save` use the **Default save display**. With multiple displays selected, each recording stays on its chosen monitor if the main display changes.
+In **Settings → Record displays**, check each screen you want to record, then click **Save changes**. You can also choose **Follow main display** or **Select all connected displays**. Selecting all includes the monitors connected at that moment.
 
-Click **Save changes** to apply your settings. Pause recording from the panel whenever you need to; pausing clears every selected display’s buffer.
+<img src="assets/record-displays.png" alt="Record displays menu with checkmarks beside both Built-in Display and Studio Display" width="350">
+
+The panel shows a separate buffer for each selected screen. Click **Save** beside the display you want, or **Save all available replays** for a separate MP4 per screen. The global shortcut and plain CLI `save` use the **Default save display**. With multiple displays selected, each recording stays on its chosen monitor if the main display changes.
+
+Pausing recording from the panel clears every selected display’s buffer.
 
 ## Control it from a script or an agent
 
