@@ -9,11 +9,11 @@ Back to Bug keeps a rolling recording of your screen. Press **⌘⇧B** or use t
 Free and open source under the [MIT license](LICENSE). Requires **macOS 14 or newer**. One universal download for Apple Silicon and Intel Macs.
 
 <p>
-  <img src="assets/menu-light.png" alt="Back to Bug menu bar panel in light mode, showing Save last 18 seconds, Pause &amp; clear, and thumbnails of recent replays" width="360">
-  <img src="assets/menu-dark.png" alt="The same Back to Bug menu bar panel in dark mode" width="360">
+  <img src="assets/menu-light.png" alt="Quick switcher in light mode with Built-in Display recording and Studio Display available" width="360" align="top">
+  <img src="assets/menu-dark.png" alt="Two replay buffers in dark mode with a Save button for each display and a Save all available replays button" width="360" align="top">
 </p>
 
-*UI previews with sample replay entries.*
+*Switch between displays (light) or record both and save either replay (dark). Sample replays shown.*
 
 ## Install
 
