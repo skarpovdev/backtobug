@@ -16,6 +16,16 @@ struct CropOverlay: View {
             path.addRect(CGRect(origin: .zero, size: proxy.size))
             path.addRect(rect)
           }.fill(.black.opacity(0.65), style: FillStyle(eoFill: true))
+          Path { grid in
+            for fraction in [1.0 / 3, 2.0 / 3] {
+              let x = rect.minX + rect.width * fraction
+              let y = rect.minY + rect.height * fraction
+              grid.move(to: CGPoint(x: x, y: rect.minY))
+              grid.addLine(to: CGPoint(x: x, y: rect.maxY))
+              grid.move(to: CGPoint(x: rect.minX, y: y))
+              grid.addLine(to: CGPoint(x: rect.maxX, y: y))
+            }
+          }.stroke(.white.opacity(0.45), lineWidth: 1)
           Rectangle().stroke(.white, lineWidth: 1.5)
             .frame(width: rect.width, height: rect.height)
             .position(x: rect.midX, y: rect.midY)

@@ -191,18 +191,14 @@ final class AppModel: ObservableObject {
     settings.displayID != 0 && !displays.contains { $0.id == settings.displayID }
   }
 
-  nonisolated static let basePanelHeight: CGFloat = 590
-  nonisolated static let maxVisibleDisplayRows = 4
+  nonisolated static let basePanelHeight: CGFloat = 520
 
-  nonisolated static func switcherRowsHeight(_ count: Int) -> CGFloat {
-    CGFloat(min(max(count, 1), maxVisibleDisplayRows)) * 34
-  }
+  var switcherHeight: CGFloat { displays.count > 2 ? 64 : 30 }
 
-  /// The compact layout keeps its size; the switcher grows the panel instead of squeezing replays.
   var panelHeight: CGFloat {
+    if recordings.count > 2 { return Self.basePanelHeight + 44 }
     guard showsDisplaySwitcher else { return Self.basePanelHeight }
-    let extra = Self.switcherRowsHeight(displays.count) + 12 + (targetUnavailable ? 32 : 0)
-    return Self.basePanelHeight + extra
+    return Self.basePanelHeight + switcherHeight + (targetUnavailable ? 32 : 0)
   }
 
   var showsDisplaySwitcher: Bool { recordings.count == 1 && (displays.count > 1 || targetUnavailable) }

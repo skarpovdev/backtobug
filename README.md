@@ -13,7 +13,7 @@ Free and open source under the [MIT license](LICENSE). Requires **macOS 14 or ne
   <img src="assets/menu-dark.png" alt="Two replay buffers in dark mode with a Save button for each display and a Save all available replays button" width="360" align="top">
 </p>
 
-*With one screen selected, the panel lets you switch displays (light). To record both at once (dark), check both in [Settings → Record displays](#settings). Sample replays shown.*
+*With one screen selected, the panel lets you switch displays (light). To record both at once (dark), check both in [Settings → Capture → Record displays](#settings). Sample replays shown.*
 
 ## Install
 
@@ -34,7 +34,7 @@ Replays go to **`~/Movies/Back to Bug`** by default. Click a recent replay to pl
 
 ### Trim and crop a replay
 
-Choose the crop button beside a saved replay to open **Trim & Crop**. Drag the yellow handles or Shift-drag the filmstrip to select a time range. In this example, the selection runs from 0:07 to 0:12.
+Click **Edit** beside the latest replay or the crop button beside an older replay to open **Trim & Crop**. Drag the yellow handles or Shift-drag the filmstrip to select a time range. In this example, the selection runs from 0:07 to 0:12.
 
 ![Trim editor showing five seconds selected with yellow handles on the filmstrip](assets/editor-trim.png)
 
@@ -51,11 +51,11 @@ Press **L** to toggle looping, **⌘Z** to undo an edit, **⌘C** to copy the pa
 
 ### Switching displays
 
-When several displays are connected and only one is selected for recording, the panel lists the available displays as buttons. The one marked **Recording** (a record icon, a bold name, and a state label) is the display being captured. Click another to record there immediately; no Settings or confirmation needed. Switching clears the buffer, and the panel says so beforehand. Clicking the display already being recorded does nothing. While paused, clicking a display starts recording there with a fresh buffer. Displays with the same name are numbered, and a chosen display that is disconnected is flagged until you pick another or it returns. A choice made here is saved in **Settings → Record displays**. If **Follow main display** is selected, the panel notes that it follows the main display until you choose a specific one.
+When several displays are connected and only one is selected for recording, the panel lists the available displays as buttons. The selected display has a checkmark. Click another to start recording there immediately. Switching clears the buffer, and the panel says so beforehand. Clicking the display already being recorded does nothing. While paused, clicking a display starts recording there with a fresh buffer. Displays with the same name are numbered, and a chosen display that is disconnected is flagged until you pick another or it returns. A choice made here is saved in **Settings → Capture → Record displays**. If **Follow main display** is selected, the panel notes that it follows the main display until you choose a specific one.
 
 ### Settings
 
-Open **Settings** at the bottom of the panel to change:
+Open **Settings** at the bottom of the panel. **Capture** controls recording, **Saving** sets the shortcut and save location, and **General** controls startup and script access.
 
 | Setting | Options |
 | --- | --- |
@@ -68,7 +68,7 @@ Open **Settings** at the bottom of the panel to change:
 | Shortcut | Choose your own global save shortcut |
 | Startup | Launch at login and start recording automatically |
 
-In **Settings → Record displays**, check each screen you want to record, then click **Save changes**. You can also choose **Follow main display** or **Select all connected displays**. Selecting all includes the monitors connected at that moment.
+In **Settings → Capture → Record displays**, check each screen you want to record, then click **Save changes**. You can also choose **Follow main display** or **Select all connected displays**. Selecting all includes the monitors connected at that moment.
 
 <img src="assets/record-displays.png" alt="Record displays menu with checkmarks beside both Built-in Display and Studio Display" width="350">
 
@@ -78,7 +78,7 @@ Pausing recording from the panel clears every selected display’s buffer.
 
 ## Control it from a script or an agent
 
-Basic script control is available in **v0.3.0 and later**. Display IDs, `--display`, and `--all` require a build with multi-display recording. Open Back to Bug, turn on **Settings → Allow script control**, and click **Save changes**. Leave the app running while you use the CLI.
+Basic script control is available in **v0.3.0 and later**. Display IDs, `--display`, and `--all` require a build with multi-display recording. Open Back to Bug, turn on **Settings → General → Allow script control**, and click **Save changes**. Leave the app running while you use the CLI.
 
 ```sh
 BTB="/Applications/Back to Bug.app/Contents/MacOS/BackToBug"

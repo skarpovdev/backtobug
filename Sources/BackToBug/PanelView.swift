@@ -33,23 +33,19 @@ struct PanelView: View {
   }
 
   private var dashboard: some View {
-    VStack(alignment: .leading, spacing: 16) {
-      HStack(spacing: 10) {
+    VStack(alignment: .leading, spacing: 12) {
+      HStack(spacing: 8) {
         Image(systemName: "arrow.uturn.backward")
-          .font(.system(size: 17, weight: .semibold))
+          .font(.system(size: 14, weight: .semibold))
           .foregroundStyle(.white)
-          .frame(width: 32, height: 32)
-          .background(Theme.accent.gradient, in: RoundedRectangle(cornerRadius: 9))
+          .frame(width: 24, height: 24)
+          .background(Theme.accent.gradient, in: RoundedRectangle(cornerRadius: 7))
           .accessibilityHidden(true)
-        Text("Back to Bug").font(.system(size: 16, weight: .semibold))
+        Text("Back to Bug").font(.headline)
         Spacer()
-        HStack(spacing: 5) {
-          Circle().fill(model.state == .recording ? Theme.success : Color.secondary)
-            .frame(width: 6, height: 6)
-          Text(model.state.label).font(.system(size: 11, weight: .medium))
-        }
-        .padding(.horizontal, 9).padding(.vertical, 6)
-        .background(.primary.opacity(0.05), in: Capsule())
+        Circle().fill(model.state == .recording ? Theme.success : Color.secondary)
+          .frame(width: 8, height: 8)
+        Text(model.state.label).font(.system(size: 12, weight: .medium))
       }
 
       if model.state == .permission {
@@ -58,6 +54,7 @@ struct PanelView: View {
         displayBuffers
       } else {
         bufferCard
+        displayControls
       }
 
       if let message = model.errorMessage {
@@ -65,7 +62,7 @@ struct PanelView: View {
           Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
             .accessibilityHidden(true)
           ScrollView {
-            Text(message).font(.system(size: 11)).frame(maxWidth: .infinity, alignment: .leading)
+            Text(message).font(.system(size: 12)).frame(maxWidth: .infinity, alignment: .leading)
           }.frame(maxHeight: 50)
           Button {
             model.errorMessage = nil
@@ -77,16 +74,13 @@ struct PanelView: View {
         .padding(10).background(.orange.opacity(0.09), in: RoundedRectangle(cornerRadius: 10))
       }
 
-      if model.recordings.count == 1 {
-        if model.showsDisplaySwitcher { displaySwitcher } else { captureCard }
-      }
-
-      VStack(alignment: .leading, spacing: 10) {
+      VStack(alignment: .leading, spacing: 6) {
         HStack {
-          sectionLabel("RECENT REPLAYS")
+          Text("Recent replays").font(.headline)
           Spacer()
-          Button("Open folder", action: model.openFolder)
-            .font(.system(size: 11)).buttonStyle(.borderless).foregroundStyle(Theme.link)
+          Button(action: model.openFolder) {
+            Label("Open folder", systemImage: "folder")
+          }.font(.system(size: 12)).buttonStyle(.borderless).foregroundStyle(Theme.link)
         }
         if model.clips.isEmpty {
           VStack(spacing: 8) {
@@ -100,30 +94,11 @@ struct PanelView: View {
           ScrollView {
             VStack(spacing: 0) {
               ForEach(model.clips) { clip in
-                HStack(spacing: 8) {
-                  Button {
-                    NSWorkspace.shared.open(clip.url)
-                  } label: {
-                    ReplayLabel(clip: clip).id(clip)
-                  }.buttonStyle(.plain)
-                    .help("Click to play or drag the MP4 to attach it")
-                    .onDrag {
-                      guard ReplayEdit.isReplayFile(clip.url) else { return NSItemProvider() }
-                      return NSItemProvider(contentsOf: clip.url) ?? NSItemProvider()
-                    }
-                  Button {
-                    model.onEdit?(clip.url)
-                  } label: {
-                    Image(systemName: "crop").frame(width: 28, height: 30)
-                  }.buttonStyle(.borderless).foregroundStyle(.secondary)
-                    .accessibilityLabel("Trim and crop replay").help("Trim & Crop…")
-                  Button {
-                    NSWorkspace.shared.activateFileViewerSelecting([clip.url])
-                  } label: {
-                    Image(systemName: "folder").frame(width: 28, height: 30)
-                  }.buttonStyle(.borderless).foregroundStyle(.secondary)
-                    .accessibilityLabel("Show replay in Finder")
-                }.padding(.vertical, 6)
+                let latest = clip.id == model.clips.first?.id
+                if !latest { Divider() }
+                ReplayRow(clip: clip, latest: latest) { model.onEdit?(clip.url) }
+                  .id(clip)
+                  .padding(.vertical, 6)
               }
             }
           }.scrollIndicators(.automatic)
@@ -135,46 +110,47 @@ struct PanelView: View {
         Button {
           showsSettings = true
         } label: {
-          Label("Settings", systemImage: "gearshape").frame(maxWidth: .infinity)
+          Label("Settings", systemImage: "gearshape")
         }.disabled(model.isBusy)
+        Spacer()
         Text(
           "v\(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.3.0")"
         )
         .font(.system(size: 10)).foregroundStyle(.secondary)
+        Spacer()
         Button {
           NSApp.terminate(nil)
         } label: {
-          Label("Quit", systemImage: "power").frame(maxWidth: .infinity)
+          Label("Quit", systemImage: "power")
         }
-      }.font(.system(size: 12)).buttonStyle(.bordered).controlSize(.regular)
-    }.padding(20)
+      }.font(.system(size: 12)).buttonStyle(.borderless).foregroundStyle(.secondary)
+    }.padding(16)
   }
 
-  private var displayBuffers: some View {
+  @ViewBuilder private var displayBuffers: some View {
     VStack(alignment: .leading, spacing: 10) {
-      HStack {
-        sectionLabel("REPLAY BUFFERS")
-        Spacer()
-        Button(
-          model.state.wantsCapture ? "Pause & clear all" : "Resume", action: model.toggleRecording
-        )
-        .buttonStyle(.bordered)
-      }
       ScrollView {
         VStack(spacing: 8) {
           ForEach(model.recordings, id: \.id) { recording in
             HStack {
-              VStack(alignment: .leading, spacing: 3) {
+              Image(systemName: "display").foregroundStyle(.secondary)
+              VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 5) {
-                  Text(model.displayTitle(recording.id)).lineLimit(1).fontWeight(.medium)
+                  Text(model.displayTitle(recording.id)).lineLimit(1).fontWeight(.semibold)
+                    .truncationMode(.middle).help(model.displayTitle(recording.id))
                   if recording.id == model.settings.displayID && model.shortcutAvailable {
                     Text(model.settings.shortcutLabel).font(.caption).foregroundStyle(.secondary)
                   }
+                  Spacer(minLength: 0)
+                  Text(clock(recording.bufferedSeconds)).monospacedDigit().fixedSize()
                 }
-                Text(displayStatus(recording))
-                  .foregroundStyle(.secondary).font(.caption)
+                HStack {
+                  bufferProgress(recording.bufferedSeconds)
+                  if let status = displayStatus(recording) {
+                    Text(status).font(.caption).foregroundStyle(.secondary).fixedSize()
+                  }
+                }
               }
-              Spacer()
               Button("Save") { Task { await model.saveReplays([recording]) } }
                 .disabled(model.isSaving || recording.bufferedSeconds <= 0)
                 .keyboardShortcut(
@@ -182,10 +158,10 @@ struct PanelView: View {
                     ? KeyboardShortcut("s", modifiers: .command) : nil
                 )
                 .accessibilityLabel("Save replay from \(model.displayTitle(recording.id))")
-            }
+            }.frame(height: 36)
           }
         }
-      }.frame(height: CGFloat(min(model.recordings.count, 3)) * 42)
+      }.frame(height: CGFloat(min(model.recordings.count, 3)) * 44 - 8)
       Button {
         Task { await model.saveReplays(model.recordings.filter { $0.bufferedSeconds > 0 }) }
       } label: {
@@ -193,144 +169,113 @@ struct PanelView: View {
           model.isSaving ? "Saving…" : "Save all available replays",
           systemImage: "square.and.arrow.down"
         )
-        .frame(maxWidth: .infinity)
+        .fontWeight(.semibold).frame(maxWidth: .infinity, minHeight: 26)
       }
-      .buttonStyle(.borderedProminent)
+      .buttonStyle(.borderedProminent).controlSize(.large)
       .disabled(model.isSaving || !model.recordings.contains(where: { $0.bufferedSeconds > 0 }))
-      if let message = model.savedMessage {
-        Text(message).font(.caption).foregroundStyle(.secondary)
-      }
-    }.font(.system(size: 12)).padding(14).card()
+    }.padding(12).card()
+    HStack {
+      Text(model.savedMessage ?? "Separate MP4 per display")
+        .font(.system(size: 12)).foregroundStyle(.secondary)
+      Spacer()
+      pauseButton
+    }
   }
 
-  private func displayStatus(_ recording: DisplayRecording) -> String {
+  private func displayStatus(_ recording: DisplayRecording) -> String? {
     guard recording.state == .recording else { return recording.state.label }
     if let age = recording.quietSeconds {
-      return "\(clock(recording.bufferedSeconds)) · Last video \(age)s ago"
+      return recording.bufferedSeconds > 0 ? "Last video \(age)s ago" : "Waiting for video…"
     }
-    return
-      "\(clock(recording.bufferedSeconds)) · \(recording.bufferContainsGap ? "Gap omitted" : "Recording")"
+    return recording.bufferContainsGap ? "Gap omitted" : nil
   }
 
   private var pauseButton: some View {
-    Button(action: model.toggleRecording) {
-      Text(model.state.wantsCapture ? "Pause & clear" : "Resume")
+    let active = model.state.wantsCapture
+    let pause = model.recordings.count > 1 ? "Pause & clear all" : "Pause & clear"
+    return Button(action: model.toggleRecording) {
+      Label(active ? pause : "Resume", systemImage: active ? "pause.fill" : "play.fill")
+        .font(.system(size: 12, weight: .semibold)).frame(minHeight: 20)
     }
-    .buttonStyle(.bordered).controlSize(.regular)
-    .disabled(model.state == .permission)
-    .accessibilityLabel(
-      model.state.wantsCapture ? "Pause recording and clear the buffer" : "Resume recording"
-    )
-    .help(
-      model.state.wantsCapture
-        ? "Pause recording and clear the buffer" : "Resume recording with a fresh buffer")
+    .buttonStyle(.bordered).fixedSize()
+    .help(active ? "Pause recording and clear all buffers" : "Resume recording with a fresh buffer")
   }
 
-  private var captureCard: some View {
-    HStack(spacing: 10) {
-      Image(systemName: "display").font(.system(size: 19)).foregroundStyle(.secondary)
-        .accessibilityHidden(true)
-      VStack(alignment: .leading, spacing: 4) {
-        Text(model.displayName).font(.system(size: 12, weight: .medium)).lineLimit(1)
-          .truncationMode(.middle).help(model.displayName)
-        Text(
-          "\(model.settings.quality.maximumDimension) px · \(model.settings.fps) fps · No audio"
-        )
-        .font(.system(size: 11)).foregroundStyle(.secondary)
-      }
-      Spacer(minLength: 4)
-      pauseButton
-    }.padding(12).card()
-  }
-
-  private var displaySwitcher: some View {
-    VStack(alignment: .leading, spacing: 8) {
-      ScrollView {
-        VStack(spacing: 4) {
-          ForEach(model.displayRows) { row in
-            Button {
-              Task { await model.selectDisplay(row.id) }
-            } label: {
-              HStack(spacing: 8) {
-                Image(systemName: row.isTarget ? "record.circle.fill" : "circle")
-                  .foregroundStyle(row.isTarget ? Theme.accent : Color.secondary)
-                  .accessibilityHidden(true)
-                Text(row.title).font(.system(size: 12, weight: row.isTarget ? .semibold : .regular))
+  private var displayControls: some View {
+    VStack(alignment: .leading, spacing: 5) {
+      if model.showsDisplaySwitcher {
+        ScrollView {
+          LazyVGrid(columns: [GridItem(), GridItem()], spacing: 4) {
+            ForEach(model.displayRows) { row in
+              Button {
+                Task { await model.selectDisplay(row.id) }
+              } label: {
+                Label(row.title, systemImage: row.isTarget ? "checkmark.circle.fill" : "display")
                   .lineLimit(1).truncationMode(.middle)
-                Spacer(minLength: 4)
-                if let caption = row.caption {
-                  Text(caption).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1)
-                }
+                  .fontWeight(row.isTarget ? .semibold : .regular)
+                  .foregroundStyle(row.isTarget ? Theme.link : Color.primary)
+                  .frame(maxWidth: .infinity, minHeight: 26)
+                  .background(
+                    row.isTarget ? Theme.card : Color.clear, in: RoundedRectangle(cornerRadius: 6)
+                  )
+                  .contentShape(Rectangle())
               }
-              .frame(maxWidth: .infinity, alignment: .leading)
-              .contentShape(Rectangle())
+              .buttonStyle(.plain)
+              .disabled(model.isSaving || model.isSwitchingDisplay)
+              .help(row.title)
+              .accessibilityValue(row.caption ?? "")
+              .accessibilityAddTraits(row.isTarget ? .isSelected : [])
             }
-            .buttonStyle(.bordered).controlSize(.regular)
-            .overlay(
-              RoundedRectangle(cornerRadius: 6)
-                .strokeBorder(row.isTarget ? Theme.accent : Color.clear, lineWidth: 2)
-            )
-            .disabled(model.state == .permission || model.isSaving || model.isSwitchingDisplay)
-            .help(row.title)
-            .accessibilityLabel(row.title)
-            .accessibilityValue(
-              row.isTarget ? "Recording target, \(model.state.label.lowercased())" : ""
-            )
-            .accessibilityAddTraits(row.isTarget ? .isSelected : [])
-          }
-        }.padding(2)
-      }.frame(height: AppModel.switcherRowsHeight(model.displayRows.count))
-      if model.targetUnavailable {
-        Text("Selected display unavailable. Choose another or wait for it to return.")
-          .font(.system(size: 11)).foregroundStyle(.orange)
-          .fixedSize(horizontal: false, vertical: true)
-      }
-      HStack(spacing: 8) {
-        VStack(alignment: .leading, spacing: 2) {
-          Text(
-            model.state.wantsCapture
-              ? "Switching display clears the buffer." : "Choosing a display starts fresh."
-          ).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1)
-          Text(
-            "\(model.settings.quality.maximumDimension) px · \(model.settings.fps) fps · No audio"
-          ).font(.system(size: 11)).foregroundStyle(.secondary)
+          }.padding(2)
         }
-        Spacer(minLength: 4)
-        pauseButton
+        .frame(height: model.switcherHeight)
+        .background(.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
+        if model.targetUnavailable {
+          Text("Selected display unavailable. Choose another or wait for it to return.")
+            .foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+        }
+        Text(
+          model.state.wantsCapture
+            ? "Switching display clears the buffer." : "Choosing a display starts fresh."
+        )
+        .foregroundStyle(.secondary)
+      } else {
+        Label(model.displayName, systemImage: "display").fontWeight(.medium)
+          .lineLimit(1).truncationMode(.middle).help(model.displayName)
       }
-    }.padding(12).card()
+      HStack {
+        Text("\(model.settings.quality.maximumDimension) px · \(model.settings.fps) fps · No audio")
+        if model.showsDisplaySwitcher && model.settings.displayID == 0 {
+          Spacer()
+          Text("Follows main display")
+        }
+      }.foregroundStyle(.secondary)
+    }.font(.system(size: 12))
   }
 
-  private var bufferStatus: String {
-    guard model.state == .recording else { return model.state.label }
-    if let age = model.quietSeconds {
-      return model.bufferedSeconds > 0 ? "Last video \(age)s ago" : "Waiting for video…"
-    }
-    if model.bufferContainsGap { return "Gap omitted" }
-    return model.bufferedSeconds >= Double(model.settings.duration) - 0.1 ? "Ready" : "Filling…"
+  private func bufferProgress(_ seconds: Double) -> some View {
+    let total = Double(model.settings.duration)
+    return ProgressView(value: min(seconds, total), total: total)
+      .progressViewStyle(.linear)
+      .accessibilityLabel("Replay buffer")
+      .accessibilityValue("\(Int(seconds)) of \(model.settings.duration) seconds")
   }
 
   private var bufferCard: some View {
-    VStack(alignment: .leading, spacing: 12) {
+    VStack(alignment: .leading, spacing: 8) {
       HStack {
-        sectionLabel("REPLAY BUFFER")
-        Spacer()
-        Text(bufferStatus).font(.system(size: 11)).foregroundStyle(.secondary)
-      }
-      HStack(alignment: .firstTextBaseline, spacing: 6) {
         Text(clock(model.bufferedSeconds))
-          .font(.system(size: 38, weight: .medium, design: .rounded)).monospacedDigit()
-        Text("/ \(clock(Double(model.settings.duration)))")
-          .font(.system(size: 16, weight: .medium, design: .rounded)).foregroundStyle(.secondary)
+          .font(.system(size: 30, weight: .semibold, design: .rounded)).monospacedDigit()
+        Text("/ \(clock(Double(model.settings.duration)))").foregroundStyle(.secondary)
         Spacer()
+        pauseButton
       }
-      ProgressView(
-        value: min(model.bufferedSeconds, Double(model.settings.duration)),
-        total: Double(model.settings.duration)
-      )
-      .progressViewStyle(.linear)
-      .accessibilityLabel("Replay buffer")
-      .accessibilityValue("\(Int(model.bufferedSeconds)) of \(model.settings.duration) seconds")
+      bufferProgress(model.bufferedSeconds)
+      if model.state == .recording, let recording = model.recordings.first,
+        let status = displayStatus(recording)
+      {
+        Text(status).font(.caption).foregroundStyle(.secondary)
+      }
       Button(action: model.saveReplay) {
         HStack(spacing: 8) {
           if model.isSaving {
@@ -354,7 +299,7 @@ struct PanelView: View {
         Text("Shortcut unavailable. Choose another in Settings.")
           .font(.system(size: 11)).foregroundStyle(.orange)
       }
-    }.padding(16).card()
+    }.padding(12).card()
   }
 
   private var saveButtonTitle: String {
@@ -366,11 +311,12 @@ struct PanelView: View {
   }
 
   private var permissionCard: some View {
-    VStack(alignment: .leading, spacing: 12) {
-      Label("Enable screen recording", systemImage: "display.badge.checkmark")
+    VStack(spacing: 10) {
+      Image(systemName: "display.badge.checkmark").font(.largeTitle).foregroundStyle(Theme.accent)
+      Text("Allow screen access")
         .font(.system(size: 17, weight: .semibold))
       Text(
-        "Allow screen access to keep a rolling replay. The replay stays in memory until you save it."
+        "Back to Bug keeps a rolling replay in memory. Only replays you save are written to disk."
       )
       .font(.system(size: 12)).foregroundStyle(.secondary)
       .fixedSize(horizontal: false, vertical: true)
@@ -381,7 +327,7 @@ struct PanelView: View {
       }.buttonStyle(.borderedProminent).controlSize(.large)
       Button("Open System Settings", action: model.openPermissions)
         .font(.system(size: 11)).buttonStyle(.borderless).foregroundStyle(Theme.link)
-    }.padding(16).card()
+    }.multilineTextAlignment(.center).padding(16).card()
   }
 
   private func clock(_ value: Double) -> String {
@@ -390,64 +336,104 @@ struct PanelView: View {
   }
 }
 
-private struct ReplayLabel: View {
+private struct ReplayRow: View {
   let clip: SavedClip
+  let latest: Bool
+  let edit: () -> Void
   @State private var durationLabel: String?
   @State private var thumbnail: CGImage?
 
-  private var fileSize: String {
-    ByteCountFormatter.string(fromByteCount: Int64(clip.bytes), countStyle: .file)
+  private var metadata: String {
+    let name = clip.url.deletingPathExtension().lastPathComponent
+    return [
+      name.contains(" edited ") ? "Edited copy" : nil,
+      name.components(separatedBy: " — ").dropFirst().first,
+      durationLabel,
+      ByteCountFormatter.string(fromByteCount: Int64(clip.bytes), countStyle: .file),
+    ].compactMap { $0 }.joined(separator: " · ")
   }
 
   var body: some View {
-    HStack(spacing: 10) {
-      ZStack {
-        if let thumbnail {
-          Image(decorative: thumbnail, scale: 1).resizable().scaledToFill()
-        } else {
-          Image(systemName: "play.fill").font(.system(size: 13)).foregroundStyle(Theme.link)
+    HStack(spacing: 12) {
+      Button {
+        NSWorkspace.shared.open(clip.url)
+      } label: {
+        ZStack {
+          if let thumbnail {
+            Image(decorative: thumbnail, scale: 1).resizable().scaledToFill()
+          }
+          if latest || thumbnail == nil {
+            Image(systemName: "play.fill").foregroundStyle(.white)
+              .frame(width: 32, height: 32).background(.black.opacity(0.6), in: Circle())
+          }
         }
+        .frame(width: latest ? 160 : 52, height: latest ? 90 : 32)
+        .background(Theme.accent.opacity(0.08))
+        .clipShape(RoundedRectangle(cornerRadius: 7))
       }
-      .frame(width: 60, height: 36)
-      .background(Theme.accent.opacity(0.08))
-      .clipShape(RoundedRectangle(cornerRadius: 6))
-      .accessibilityHidden(true)
-      VStack(alignment: .leading, spacing: 4) {
-        Text(
-          clip.date,
-          format: .dateTime.month(.abbreviated).day().hour().minute().second()
-        )
-        .font(.system(size: 12, weight: .medium)).lineLimit(1)
-        Text(
-          [
-            clip.url.deletingPathExtension().lastPathComponent.contains(" edited ")
-              ? "Edited copy" : nil,
-            clip.url.deletingPathExtension().lastPathComponent.components(separatedBy: " — ")
-              .dropFirst().first,
-            durationLabel, fileSize,
-          ].compactMap { $0 }.joined(separator: " · ")
-        )
-        .font(.system(size: 11)).foregroundStyle(.secondary)
+      .help("Click to play or drag the MP4 to attach it")
+      .accessibilityLabel("Play replay from \(clip.date.formatted())")
+      let layout =
+        latest
+        ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+        : AnyLayout(HStackLayout(spacing: 8))
+      layout {
+        details
+          .frame(maxWidth: .infinity, alignment: .leading)
+          .contentShape(Rectangle())
+          .onTapGesture { NSWorkspace.shared.open(clip.url) }
+        actions
       }
-      Spacer(minLength: 0)
     }
-    .contentShape(Rectangle())
+    .buttonStyle(.plain)
+    .onDrag {
+      guard ReplayEdit.isReplayFile(clip.url) else { return NSItemProvider() }
+      return NSItemProvider(contentsOf: clip.url) ?? NSItemProvider()
+    }
     .task {
       guard let asset = try? ReplayEdit.localAsset(for: clip.url) else { return }
       guard let duration = try? await asset.load(.duration), duration.isNumeric, duration > .zero
       else { return }
       durationLabel = replayLengthLabel(duration.seconds, width: .abbreviated)
       let generator = AVAssetImageGenerator(asset: asset)
-      generator.maximumSize = CGSize(width: 160, height: 96)
+      generator.maximumSize = CGSize(width: 320, height: 180)
       generator.appliesPreferredTrackTransform = true
       thumbnail = try? await generator.image(at: CMTimeMultiplyByFloat64(duration, multiplier: 0.9))
         .image
     }
   }
-}
 
-private func sectionLabel(_ text: String) -> some View {
-  Text(text).font(.system(size: 10, weight: .semibold)).tracking(0.8).foregroundStyle(.secondary)
+  private var details: some View {
+    VStack(alignment: .leading, spacing: 3) {
+      Text(
+        clip.date,
+        format: .dateTime.month(.abbreviated).day().hour().minute().second()
+      )
+      .font(.system(size: 12, weight: .semibold)).lineLimit(1)
+      Text(metadata).font(.system(size: 11)).foregroundStyle(.secondary)
+        .lineLimit(latest ? 2 : 1).truncationMode(.middle).help(metadata)
+    }
+  }
+
+  private var actions: some View {
+    HStack(spacing: 6) {
+      Button(action: edit) {
+        if latest {
+          Label("Edit", systemImage: "crop").fontWeight(.semibold)
+            .padding(.horizontal, 10).frame(height: 26)
+            .foregroundStyle(Theme.link)
+            .background(Theme.accent.opacity(0.1), in: RoundedRectangle(cornerRadius: 7))
+        } else {
+          Image(systemName: "crop").frame(width: 28, height: 28)
+        }
+      }.accessibilityLabel("Trim and crop replay").help("Trim & Crop…")
+      Button {
+        NSWorkspace.shared.activateFileViewerSelecting([clip.url])
+      } label: {
+        Image(systemName: "folder").frame(width: 28, height: 28)
+      }.accessibilityLabel("Show replay in Finder").help("Show in Finder")
+    }.buttonStyle(.borderless).foregroundStyle(.secondary)
+  }
 }
 
 extension View {
@@ -464,7 +450,12 @@ struct SettingsView: View {
   @State private var durationText: String
   @State private var draftLoginEnabled: Bool
   @State private var shortcutRejected = false
-  @State private var scrollTarget: String?
+  private enum Section: String, CaseIterable {
+    case capture = "Capture"
+    case saving = "Saving"
+    case general = "General"
+  }
+  @State private var section: Section = .capture
   @State private var recordingShortcut = false
   @State private var shortcutMonitor: Any?
   @State private var applying = false
@@ -492,12 +483,21 @@ struct SettingsView: View {
       get: { duration },
       set: { if let seconds = $0 { durationText = seconds.formatted(.number.grouping(.never)) } }
     )
-    VStack(alignment: .leading, spacing: 16) {
-      Text("Settings").font(.system(size: 18, weight: .semibold))
+    VStack(alignment: .leading, spacing: 12) {
+      HStack {
+        Button(action: close) { Image(systemName: "chevron.left") }
+          .buttonStyle(.plain).accessibilityLabel("Back").disabled(applying)
+        Text("Settings").font(.headline)
+      }
+      Picker("Settings", selection: $section) {
+        ForEach(Section.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+      }
+      .labelsHidden().pickerStyle(.segmented).disabled(applying)
+      .onChange(of: section) { stopShortcutRecording() }
       ScrollView {
-        VStack(alignment: .leading, spacing: 14) {
-          VStack(alignment: .leading, spacing: 14) {
-            sectionLabel("CAPTURE")
+        switch section {
+        case .capture:
+          VStack(alignment: .leading, spacing: 10) {
             settingsRow("Replay length") {
               TextField("Seconds", text: $durationText)
                 .multilineTextAlignment(.trailing).frame(width: 64).textFieldStyle(.roundedBorder)
@@ -513,10 +513,6 @@ struct SettingsView: View {
               }
             }.pickerStyle(.segmented).labelsHidden().frame(maxWidth: .infinity)
               .accessibilityLabel("Replay length presets")
-            if duration == nil {
-              Text("Enter a length from 5 to 600 seconds.")
-                .font(.system(size: 11)).foregroundStyle(.red)
-            }
             Divider()
             settingsRow("Record displays") {
               Menu {
@@ -571,6 +567,8 @@ struct SettingsView: View {
                 }.labelsHidden().frame(width: 190)
               }
             }
+          }.padding(12).card().padding(.bottom, 10)
+          VStack(alignment: .leading, spacing: 10) {
             settingsRow("Quality") {
               Picker("Quality", selection: $draft.quality) {
                 ForEach(CaptureQuality.allCases) {
@@ -599,8 +597,8 @@ struct SettingsView: View {
             .fixedSize(horizontal: false, vertical: true)
           }.padding(14).card()
 
+        case .saving:
           VStack(alignment: .leading, spacing: 12) {
-            sectionLabel("SAVE REPLAYS")
             settingsRow("Global shortcut") {
               Button(recordingShortcut ? "Press shortcut…" : draft.shortcutLabel) {
                 beginShortcutRecording()
@@ -624,10 +622,10 @@ struct SettingsView: View {
               .lineLimit(1).truncationMode(.middle)
             Text(draft.folderPath).font(.system(size: 11)).foregroundStyle(.secondary)
               .lineLimit(2).truncationMode(.middle).help(draft.folderPath)
-          }.padding(14).card().id("shortcut")
+          }.padding(14).card()
 
+        case .general:
           VStack(alignment: .leading, spacing: 14) {
-            sectionLabel("GENERAL")
             settingsRow("Start recording when app opens") {
               Toggle("Start recording when app opens", isOn: $draft.autoStart).labelsHidden()
             }
@@ -640,14 +638,16 @@ struct SettingsView: View {
               Toggle("Launch at login", isOn: $draftLoginEnabled).labelsHidden()
             }
           }.padding(14).card()
-          Text("Screen video only. Changing capture settings starts a fresh buffer.")
-            .font(.system(size: 11)).foregroundStyle(.secondary)
-            .fixedSize(horizontal: false, vertical: true)
-        }.font(.system(size: 12)).toggleStyle(.switch).controlSize(.small)
-          .padding(1).disabled(applying)
-          .scrollTargetLayout()
-      }.scrollIndicators(.automatic)
-        .scrollPosition(id: $scrollTarget, anchor: .top)
+        }
+      }.id(section).font(.system(size: 12)).toggleStyle(.switch).controlSize(.small)
+        .disabled(applying)
+      if duration == nil {
+        Text("Enter a length from 5 to 600 seconds in Capture.").font(.caption).foregroundStyle(
+          .red)
+      } else {
+        Text("Changing capture settings starts a fresh buffer.").font(.caption).foregroundStyle(
+          .secondary)
+      }
       Divider()
       HStack {
         Button("Cancel", action: close).buttonStyle(.bordered).disabled(applying)
@@ -662,7 +662,7 @@ struct SettingsView: View {
             guard await model.apply(draft) else {
               applying = false
               shortcutRejected = true
-              scrollTarget = "shortcut"
+              section = .saving
               return
             }
             if draftLoginEnabled != model.loginEnabled {
@@ -680,7 +680,7 @@ struct SettingsView: View {
           .keyboardShortcut(.defaultAction)
       }.controlSize(.large)
     }
-    .padding(20)
+    .padding(16)
     .onDisappear { stopShortcutRecording() }
   }
 
