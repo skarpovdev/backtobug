@@ -35,7 +35,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     item.button?.action = #selector(togglePopover)
     item.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
     popover.behavior = .transient
-    popover.contentSize = NSSize(width: 400, height: 590)
+    resizePopover()
     popover.contentViewController = NSHostingController(rootView: PanelView(model: model))
     Publishers.CombineLatest3(model.$state, model.$settings, model.$operationError)
       .sink { [weak self] _ in DispatchQueue.main.async { self?.updateStatus() } }
@@ -117,6 +117,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
       let menu = NSMenu()
       let save = menu.addItem(
         withTitle: "Save replay", action: #selector(saveReplay), keyEquivalent: "")
+      save.image = NSImage(systemSymbolName: "square.and.arrow.down", accessibilityDescription: nil)
       save.target = self
       save.isEnabled = model.canSave
       menu.addItem(.separator())

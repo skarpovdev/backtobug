@@ -17,8 +17,9 @@ struct ReplayEditor: View {
         VStack(spacing: 0) {
           HStack {
             Label(
-              clip.crop.size == clip.size ? "Drag on the video to crop" : "Drag to move or resize",
-              systemImage: "crop")
+              clip.crop.size == clip.size ? "Drag to crop" : "Drag to move or resize",
+              systemImage: "crop"
+            ).fontWeight(.semibold)
             Text("\(Int(clip.pixels.width)) × \(Int(clip.pixels.height))").foregroundStyle(
               .secondary)
             Spacer()
@@ -28,7 +29,7 @@ struct ReplayEditor: View {
               }
             }
             Button("Reset crop", action: session.resetCrop).disabled(clip.crop.size == clip.size)
-          }.padding(.horizontal, 18).padding(.vertical, 10)
+          }.padding(.horizontal, 16).padding(.vertical, 8)
           GeometryReader { proxy in
             let rect = previewFrame(video: clip.size, viewport: proxy.size, focus: session.focus)
             PlayerSurface(player: session.player)
@@ -46,10 +47,11 @@ struct ReplayEditor: View {
                 .padding(.bottom, 14).allowsHitTesting(false)
             }
           }
-          VStack(spacing: 12) {
+          VStack(spacing: 10) {
             controls(clip)
             TrimStrip(session: session, clip: clip)
-              .frame(height: 52).padding(.horizontal, 8)
+              .frame(height: 54).padding(.horizontal, 8)
+            Divider()
             HStack {
               Text("\(timestamp(clip.start)) – \(timestamp(clip.end))")
                 .monospacedDigit().foregroundStyle(.secondary)
@@ -60,7 +62,7 @@ struct ReplayEditor: View {
                 ProgressView().controlSize(.small)
                 Text("Exporting… Close this window to cancel.")
               } else {
-                Text(String(format: "%.2f s", clip.end - clip.start)).monospacedDigit()
+                Text(String(format: "%.2f s", clip.end - clip.start)).monospacedDigit().bold()
                 Menu("Copy") {
                   Button("Copy frame") { session.copyFrame() }
                     .keyboardShortcut("c", modifiers: .command)
@@ -69,14 +71,15 @@ struct ReplayEditor: View {
                     .keyboardShortcut("c", modifiers: [.command, .shift])
                 }.fixedSize().disabled(session.copyingFrame)
                   .help("Copy a paused frame (⌘C) or export and copy the edited clip path (⇧⌘C)")
-                Button("Export copy", action: session.export)
+                Button("Export copy", systemImage: "square.and.arrow.down", action: session.export)
+                  .fontWeight(.semibold)
                   .buttonStyle(.borderedProminent).controlSize(.large)
                   .disabled(session.copyingFrame)
                   .keyboardShortcut("s", modifiers: .command)
                   .help("Save an edited MP4 beside the original and show it in Finder (⌘S)")
               }
             }
-          }.padding(.horizontal, 18).padding(.vertical, 14)
+          }.padding(.horizontal, 16).padding(.vertical, 10)
         }.disabled(session.exporting)
       } else if let error = session.error {
         ContentUnavailableView(
@@ -108,28 +111,30 @@ struct ReplayEditor: View {
   }
 
   private func controls(_ clip: ReplayEdit) -> some View {
-    HStack(spacing: 14) {
+    HStack(spacing: 8) {
       Group {
         Button {
           session.step(-1)
         } label: {
-          Image(systemName: "backward.frame.fill")
+          Image(systemName: "backward.frame.fill").frame(width: 24, height: 24).contentShape(
+            Rectangle())
         }
         .help("Previous frame (←)")
         Button(action: session.togglePlayback) {
           Image(systemName: session.playing ? "pause.fill" : "play.fill").frame(width: 20)
-        }.help("Play or pause selection (Space)")
+        }.buttonStyle(.bordered).help("Play or pause selection (Space)")
         Button {
           session.step(1)
         } label: {
-          Image(systemName: "forward.frame.fill")
+          Image(systemName: "forward.frame.fill").frame(width: 24, height: 24).contentShape(
+            Rectangle())
         }
         .help("Next frame (→)")
       }.buttonStyle(.plain)
       Toggle(isOn: $session.looping) {
         Label("Loop", systemImage: "repeat").labelStyle(.iconOnly)
       }.toggleStyle(.button).help("Loop selection (L)")
-      Text(timestamp(session.position)).monospacedDigit()
+      Text(timestamp(session.position)).monospacedDigit().fontWeight(.semibold)
       Picker("Preview speed", selection: $session.speed) {
         Text("¼×").tag(Float(0.25))
         Text("½×").tag(Float(0.5))
